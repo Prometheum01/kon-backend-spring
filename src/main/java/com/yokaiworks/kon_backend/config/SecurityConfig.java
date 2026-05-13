@@ -1,6 +1,7 @@
 package com.yokaiworks.kon_backend.config;
 
 import com.yokaiworks.kon_backend.auth.filter.JwtAuthFilter;
+import com.yokaiworks.kon_backend.auth.service.AuthService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -52,8 +53,15 @@ public class SecurityConfig {
                         // Auth endpoint'leri herkese açık
                         .requestMatchers("/api/auth/register", "/api/auth/login", "/api/auth/refresh").permitAll()
 
-                        // Anime/manga verilerini okumak herkese açık
+                        // Media okuma herkese açık
                         .requestMatchers(HttpMethod.GET, "/api/anime/**", "/api/manga/**", "/api/media/**").permitAll()
+
+                        // Public profil ve listeler herkese açık
+                        .requestMatchers(HttpMethod.GET, "/api/users/**").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/lists/**").permitAll()
+
+                        // Kendi listesi — giriş gerekli
+                        .requestMatchers("/api/me/**").authenticated()
 
                         // Admin endpoint'leri
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
