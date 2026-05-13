@@ -53,7 +53,7 @@ public class SecurityConfig {
                         .requestMatchers("/api/auth/register", "/api/auth/login", "/api/auth/refresh").permitAll()
 
                         // Anime/manga verilerini okumak herkese açık
-                        .requestMatchers(HttpMethod.GET, "/api/anime/**", "/api/manga/**").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/anime/**", "/api/manga/**", "/api/media/**").permitAll()
 
                         // Admin endpoint'leri
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
