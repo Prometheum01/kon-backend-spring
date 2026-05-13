@@ -1,0 +1,28 @@
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/kon
+    username: postgres
+    password: 123456
+    hikari:
+      maximum-pool-size: 5
+
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+
+jwt:
+  secret: dev-secret-key-change-this-in-production-min-32-chars
+  access-token-expiry-minutes: 15
+  refresh-token-expiry-days: 30
+
+
+logging:
+  level:
+    com.yokaiworks.kon: DEBUG
+
+anilist:
+  delay-ms: 800        # İstekler arası bekleme (ms) — 800ms = ~75 istek/dakika
+
+  seed:
+    pages: 10          # Kaç sayfa çekilecek (1 sayfa = 50 anime)
+    per-page: 50
