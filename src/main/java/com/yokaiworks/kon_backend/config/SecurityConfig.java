@@ -2,6 +2,7 @@ package com.yokaiworks.kon_backend.config;
 
 import com.yokaiworks.kon_backend.auth.filter.JwtAuthFilter;
 import com.yokaiworks.kon_backend.auth.service.AuthService;
+import com.yokaiworks.kon_backend.internal.InternalKeyFilter;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -30,8 +31,8 @@ import org.springframework.security.web.authentication.HttpStatusEntryPoint;
 @EnableMethodSecurity
 @RequiredArgsConstructor
 public class SecurityConfig {
-
     private final JwtAuthFilter jwtAuthFilter;
+    private final InternalKeyFilter internalKeyFilter;
 
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
@@ -56,6 +57,16 @@ public class SecurityConfig {
                         // Media okuma herkese açık
                         .requestMatchers(HttpMethod.GET, "/api/anime/**", "/api/manga/**", "/api/media/**").permitAll()
 
+                        // WatchParty listesi herkese açık
+                        .requestMatchers(HttpMethod.GET, "/api/watchparties/**").permitAll()
+
+                        // Internal endpoint — InternalKeyFilter halleder, Spring Security pass
+                        .requestMatchers("/api/internal/**").permitAll()
+
+                        // Forum okuma herkese açık
+                        .requestMatchers(HttpMethod.GET, "/api/forum/**").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/media/*/threads").permitAll()
+
                         // Yorumlar ve puan özeti herkese açık, yazma giriş gerektirir
                         .requestMatchers(HttpMethod.GET, "/api/media/*/comments").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/media/*/score").permitAll()
@@ -78,6 +89,7 @@ public class SecurityConfig {
                 )
 
                 // JWT filter'ı Spring Security'nin kendi filter'ından önce ekle
+                .addFilterBefore(internalKeyFilter, UsernamePasswordAuthenticationFilter.class)
                 .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class);
 
         return http.build();

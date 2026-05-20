@@ -5,6 +5,10 @@ spring:
     password: 123456
     hikari:
       maximum-pool-size: 5
+  data:
+    redis:
+      host: localhost
+      port: 6379
 
   flyway:
     enabled: true
@@ -15,14 +19,16 @@ jwt:
   access-token-expiry-minutes: 15
   refresh-token-expiry-days: 30
 
+internal:
+  api-key: dev-internal-key-change-in-production
 
 logging:
   level:
     com.yokaiworks.kon: DEBUG
 
 anilist:
-  delay-ms: 800        # İstekler arası bekleme (ms) — 800ms = ~75 istek/dakika
+  delay-ms: 1000
 
   seed:
-    pages: 10          # Kaç sayfa çekilecek (1 sayfa = 50 anime)
+    pages: 10
     per-page: 50
