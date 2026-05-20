@@ -56,6 +56,10 @@ public class SecurityConfig {
                         // Media okuma herkese açık
                         .requestMatchers(HttpMethod.GET, "/api/anime/**", "/api/manga/**", "/api/media/**").permitAll()
 
+                        // Yorumlar ve puan özeti herkese açık, yazma giriş gerektirir
+                        .requestMatchers(HttpMethod.GET, "/api/media/*/comments").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/media/*/score").permitAll()
+
                         // Public profil ve listeler herkese açık
                         .requestMatchers(HttpMethod.GET, "/api/users/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/lists/**").permitAll()
