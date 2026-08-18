@@ -4,37 +4,26 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
-/**
- * Token bucket rate limiter.
- *
- * AniList limiti: 90 istek/dakika.
- * Biz 80 kullanıyoruz — güvenli marj.
- *
- * Nasıl çalışır:
- * - Her istek öncesi acquire() çağrılır
- * - Eğer dakika içinde limit dolmuşsa otomatik bekler
- * - 429 gelince exponential backoff uygular
- */
+import java.util.concurrent.atomic.AtomicLong;
+
 @Slf4j
 @Component
 public class RateLimiter {
 
-    private final int    requestsPerMinute;
-    private final long   windowMs = 60_000L;
+    private final long intervalMs;
 
-    // Her istek için zaman damgası — sliding window
-    private final long[] requestTimestamps;
-    private int          head = 0;
-    private final Object lock = new Object();
+    // Bir sonraki isteğin gönderilebileceği en erken zaman (epoch ms)
+    private final AtomicLong nextAllowedTime = new AtomicLong(0);
 
     // 429 backoff durumu
     private volatile long backoffUntil = 0;
 
     public RateLimiter(
-            @Value("${anilist.rate-limit.requests-per-minute:80}") int requestsPerMinute
+            @Value("${anilist.rate-limit.interval-ms:3000}") long intervalMs
     ) {
-        this.requestsPerMinute  = requestsPerMinute;
-        this.requestTimestamps  = new long[requestsPerMinute];
+        this.intervalMs = intervalMs;
+        log.info("[RateLimit] İstek aralığı: {}ms (yaklaşık dakikada {} istek)",
+                intervalMs, 60_000L / intervalMs);
     }
 
     /**
@@ -42,7 +31,7 @@ public class RateLimiter {
      * Gerekirse bekler — limit aşılmaz.
      */
     public void acquire() throws InterruptedException {
-        // Önce backoff kontrolü
+        // 1) Backoff kontrolü (429 sonrası aktifse önce onu bekle)
         long now = System.currentTimeMillis();
         if (now < backoffUntil) {
             long wait = backoffUntil - now;
@@ -50,21 +39,18 @@ public class RateLimiter {
             Thread.sleep(wait);
         }
 
-        synchronized (lock) {
-            now = System.currentTimeMillis();
-            long oldest = requestTimestamps[head];
-            long windowStart = now - windowMs;
+        // 2) Sıradaki izinli zamanı atomik olarak hesapla ve ilerlet.
+        //    accumulateAndGet: yeni_deger = max(eski_deger, simdi) + interval
+        //    Bu isteğin planlanan zamanı = yeni_deger - interval
+        final long callTime = System.currentTimeMillis();
+        long scheduledTime = nextAllowedTime.accumulateAndGet(
+                callTime,
+                (prevNext, n) -> Math.max(prevNext, n) + intervalMs
+        ) - intervalMs;
 
-            if (oldest > windowStart) {
-                // Pencere dolmuş — en eski isteğin süresi dolana kadar bekle
-                long waitMs = oldest - windowStart + 10; // +10ms güvenlik marjı
-                log.debug("[RateLimit] Limit doldu, {}ms bekleniyor...", waitMs);
-                Thread.sleep(waitMs);
-                now = System.currentTimeMillis();
-            }
-
-            requestTimestamps[head] = now;
-            head = (head + 1) % requestsPerMinute;
+        long waitMs = scheduledTime - System.currentTimeMillis();
+        if (waitMs > 0) {
+            Thread.sleep(waitMs);
         }
     }
 

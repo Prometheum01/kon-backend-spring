@@ -9,8 +9,8 @@ public interface MediaListService {
 
     // --- Standart liste ---
 
-    /** Başkasının listesi — username ile, private gizlenir */
-    PageResultDto<MediaEntryDto> getListByUsername(String username, String status,
+    /** Başkasının listesi — username ile, private gizlenir (sahibi ise dahil edilir) */
+    PageResultDto<MediaEntryDto> getListByUsername(String username, Long viewerUserId, String status,
                                                    String type, int page, int perPage);
 
     /** Kendi listesi — userId ile, private dahil */
@@ -51,6 +51,9 @@ public interface MediaListService {
 
     /** Listeden media çıkar */
     void removeFromCustomList(Long listId, Long userId, int mediaId);
+
+    /** Custom liste elemanlarını getir */
+    PageResultDto<CustomListEntryDto> getCustomListEntries(Long listId, int page, int perPage);
 
     /** Reaksiyon ekle/güncelle */
     void upsertReaction(Long listId, Long userId, String emoji);

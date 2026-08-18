@@ -18,4 +18,7 @@ public interface MediaService {
 
     /** Media'nın ilişkili animeleri. */
     java.util.List<RelationDto> getRelations(int mediaId);
+
+    /** Tüm genre'ların listesi. */
+    java.util.List<String> getAllGenres();
 }

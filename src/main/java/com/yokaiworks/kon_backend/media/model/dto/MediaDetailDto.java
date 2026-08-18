@@ -64,7 +64,8 @@ public record MediaDetailDto(
     public record ScoreDto(
             Integer anilist,
             Double  mal,
-            Integer kon
+            Double  kon,
+            Integer voteCount
     ) {}
 
     public record TrailerDto(

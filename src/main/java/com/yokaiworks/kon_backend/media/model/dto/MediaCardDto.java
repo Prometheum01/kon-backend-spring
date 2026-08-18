@@ -37,6 +37,7 @@ public record MediaCardDto(
     public record ScoreDto(
             Integer anilist,   // 0-100
             Double  mal,       // 0-10, nullable
-            Integer kon        // ileride, şimdilik null
+            Double  kon,       // 0-10, nullable
+            Integer voteCount  // toplam oy sayısı
     ) {}
 }

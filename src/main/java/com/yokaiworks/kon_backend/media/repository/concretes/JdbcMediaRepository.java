@@ -116,6 +116,11 @@ public class JdbcMediaRepository implements MediaRepository {
     }
 
     @Override
+    public List<String> findAllGenres() {
+        return jdbc.queryForList("SELECT name FROM genres ORDER BY name ASC", String.class);
+    }
+
+    @Override
     public List<MediaTagData> findTagsByMediaId(int mediaId) {
         return jdbc.query("""
                 SELECT t.id, t.name, t.category,

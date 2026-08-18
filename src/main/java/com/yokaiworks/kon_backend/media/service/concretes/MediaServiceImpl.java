@@ -7,6 +7,7 @@ import com.yokaiworks.kon_backend.media.repository.abstracts.MediaRepository;
 import com.yokaiworks.kon_backend.media.repository.abstracts.StaffRepository;
 import com.yokaiworks.kon_backend.media.service.abstracts.MediaService;
 import com.yokaiworks.kon_backend.media.service.mappers.MediaMapper;
+import com.yokaiworks.kon_backend.comment.repository.abstracts.CommentRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -21,6 +22,7 @@ public class MediaServiceImpl implements MediaService {
     private final MediaRepository mediaRepository;
     private final CharacterRepository characterRepository;
     private final StaffRepository staffRepository;
+    private final CommentRepository commentRepository;
     private final MediaMapper mapper;
 
     @Override
@@ -42,6 +44,10 @@ public class MediaServiceImpl implements MediaService {
                         HttpStatus.NOT_FOUND, "Media bulunamadı: " + id
                 ));
 
+        var summary = commentRepository.findScoreSummary(id).orElse(null);
+        Double konScore = (summary != null && summary.konScore() != null) ? summary.konScore().doubleValue() : null;
+        Integer voteCount = summary != null ? summary.voteCount() : 0;
+
         return mapper.toDetail(
                 media,
                 mediaRepository.findGenresByMediaId(id),
@@ -49,7 +55,9 @@ public class MediaServiceImpl implements MediaService {
                 mediaRepository.findStudiosByMediaId(id),
                 mediaRepository.findExternalLinksByMediaId(id),
                 mediaRepository.findRankingsByMediaId(id),
-                mediaRepository.findNextAiringByMediaId(id).orElse(null)
+                mediaRepository.findNextAiringByMediaId(id).orElse(null),
+                konScore,
+                voteCount
         );
     }
 
@@ -105,5 +113,10 @@ public class MediaServiceImpl implements MediaService {
                 )
                 .filter(rel -> rel != null)
                 .toList();
+    }
+
+    @Override
+    public List<String> getAllGenres() {
+        return mediaRepository.findAllGenres();
     }
 }

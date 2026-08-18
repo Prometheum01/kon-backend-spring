@@ -1,5 +1,6 @@
 package com.yokaiworks.kon_backend.auth.model.dto;
 
+import com.fasterxml.jackson.annotation.JsonAlias;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
@@ -25,6 +26,7 @@ public final class AuthDtos {
 
     public record LoginRequest(
             @NotBlank(message = "Kullanıcı adı veya e-posta boş olamaz")
+            @JsonAlias({"usernameOrEmail", "username", "email"})
             String identifier,   // username veya email
 
             @NotBlank(message = "Şifre boş olamaz")

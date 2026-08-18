@@ -25,6 +25,9 @@ public interface MediaRepository {
     /** Media'nın genre listesi. */
     List<String> findGenresByMediaId(int mediaId);
 
+    /** Tüm genre isimlerinin listesi. */
+    List<String> findAllGenres();
+
     /** Media'nın tag listesi. */
     List<MediaTagData> findTagsByMediaId(int mediaId);
 

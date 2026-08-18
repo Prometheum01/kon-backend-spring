@@ -71,6 +71,13 @@ public class JwtAuthFilter extends OncePerRequestFilter {
         if (header != null && header.startsWith("Bearer ")) {
             return header.substring(7);
         }
+        if (request.getCookies() != null) {
+            for (var cookie : request.getCookies()) {
+                if ("kon_access_token".equals(cookie.getName()) && cookie.getValue() != null && !cookie.getValue().isBlank()) {
+                    return cookie.getValue();
+                }
+            }
+        }
         return null;
     }
 }

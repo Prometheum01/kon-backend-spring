@@ -46,7 +46,8 @@ public class MediaMapper {
                 new MediaCardDto.ScoreDto(
                         m.averageScore(),
                         m.malScore(),
-                        null    // kon puanı ileride
+                        null,
+                        0
                 ),
                 m.popularity(),
                 genres
@@ -60,7 +61,9 @@ public class MediaMapper {
             List<MediaRepository.MediaStudioData> studios,
             List<MediaRepository.MediaExternalLinkData> externalLinks,
             List<MediaRepository.MediaRankingData> rankings,
-            MediaRepository.AiringData airing
+            MediaRepository.AiringData airing,
+            Double konScore,
+            Integer voteCount
     ) {
         return new MediaDetailDto(
                 m.id(),
@@ -97,7 +100,8 @@ public class MediaMapper {
                 new MediaDetailDto.ScoreDto(
                         m.averageScore(),
                         m.malScore(),
-                        null
+                        konScore,
+                        voteCount != null ? voteCount : 0
                 ),
                 m.popularity(),
                 m.favourites(),

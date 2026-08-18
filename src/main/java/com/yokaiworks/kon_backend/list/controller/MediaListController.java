@@ -48,13 +48,14 @@ public class MediaListController {
     @GetMapping("/api/users/{username}/list")
     public ResponseEntity<PageResultDto<MediaEntryDto>> getUserList(
             @PathVariable String username,
+            @AuthenticationPrincipal Long viewerUserId,
             @RequestParam(required = false) String status,
             @RequestParam(required = false) String type,
             @RequestParam(defaultValue = "1")  int page,
             @RequestParam(defaultValue = "20") int perPage
     ) {
         return ResponseEntity.ok(
-                mediaListService.getListByUsername(username, status, type, page, perPage)
+                mediaListService.getListByUsername(username, viewerUserId, status, type, page, perPage)
         );
     }
 
@@ -170,6 +171,15 @@ public class MediaListController {
     ) {
         mediaListService.removeFromCustomList(listId, userId, mediaId);
         return ResponseEntity.noContent().build();
+    }
+
+    @GetMapping("/api/lists/{listId}/entries")
+    public ResponseEntity<PageResultDto<CustomListEntryDto>> getCustomListEntries(
+            @PathVariable Long listId,
+            @RequestParam(defaultValue = "1")  int page,
+            @RequestParam(defaultValue = "50") int perPage
+    ) {
+        return ResponseEntity.ok(mediaListService.getCustomListEntries(listId, page, perPage));
     }
 
     // -------------------------------------------------------------------------

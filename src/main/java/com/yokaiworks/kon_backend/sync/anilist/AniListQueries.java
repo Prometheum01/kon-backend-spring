@@ -125,6 +125,131 @@ public final class AniListQueries {
             """;
 
     /**
+     * YENİ — Tek bir media'yı ID ile çeker.
+     *
+     * Bunu ekleme sebebi: SyncScheduler.dailyDeltaSync() eskiden MEDIA_PAGE'i
+     * "id" değişkeniyle çağırmaya çalışıyordu, ama MEDIA_PAGE sorgusu ne $id
+     * değişkeni tanımlıyor ne de media(...) çağrısında id: filtresi var.
+     * Sonuç: delta sync her zaman ID sıralamasındaki ilk medyayı çekiyordu,
+     * hedeflenen mediaId'yi değil. Bu sorgu id: $id filtresini gerçekten
+     * kullanıyor.
+     *
+     * Alan seçimi MEDIA_PAGE'in media{...} bloğuyla birebir aynı — tutarlılık
+     * için. variables: { id: 1 }
+     */
+    public static final String MEDIA_BY_ID = """
+            query ($id: Int) {
+              Media(id: $id) {
+                id
+                idMal
+                type
+                format
+                status
+                source
+                countryOfOrigin
+                isAdult
+                hashtag
+                updatedAt
+                popularity
+                favourites
+                trending
+                averageScore
+                meanScore
+                episodes
+                duration
+                chapters
+                volumes
+                season
+                seasonYear
+                seasonInt
+                siteUrl
+                title {
+                  romaji
+                  english
+                  native
+                }
+                description(asHtml: false)
+                startDate { year month day }
+                endDate { year month day }
+                coverImage {
+                  extraLarge
+                  large
+                  medium
+                  color
+                }
+                bannerImage
+                trailer {
+                  id
+                  site
+                  thumbnail
+                }
+                synonyms
+                genres
+                tags {
+                  id
+                  name
+                  description
+                  category
+                  rank
+                  isGeneralSpoiler
+                  isMediaSpoiler
+                  isAdult
+                }
+                relations {
+                  edges {
+                    relationType
+                    node { id }
+                  }
+                }
+                studios {
+                  edges {
+                    isMain
+                    node {
+                      id
+                      name
+                      isAnimationStudio
+                      favourites
+                      siteUrl
+                    }
+                  }
+                }
+                externalLinks {
+                  id
+                  url
+                  site
+                  siteId
+                  type
+                  language
+                  color
+                  icon
+                }
+                rankings {
+                  id
+                  rank
+                  type
+                  format
+                  year
+                  season
+                  allTime
+                  context
+                }
+                nextAiringEpisode {
+                  id
+                  airingAt
+                  episode
+                  mediaId
+                }
+                streamingEpisodes {
+                  title
+                  thumbnail
+                  url
+                  site
+                }
+              }
+            }
+            """;
+
+    /**
      * Bir media'nın karakterlerini ve seslendirmenlerini çeker.
      * variables: { mediaId: 1, page: 1 }
      */

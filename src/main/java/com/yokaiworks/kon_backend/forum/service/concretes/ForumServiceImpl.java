@@ -162,7 +162,7 @@ public class ForumServiceImpl implements ForumService {
 
         // Tag'leri ekle
         if (dto.tags() != null) {
-            for (CreateThreadDto.MediaTagRequest tag : dto.tags()) {
+            for (ForumService.MediaTagRequest tag : dto.tags()) {
                 forumRepository.addThreadTag(threadId, tag.mediaId(), tag.episode());
             }
         }
@@ -185,7 +185,7 @@ public class ForumServiceImpl implements ForumService {
         // Tag'leri güncelle
         if (dto.tags() != null) {
             forumRepository.removeThreadTags(threadId);
-            for (CreateThreadDto.MediaTagRequest tag : dto.tags()) {
+            for (ForumService.MediaTagRequest tag : dto.tags()) {
                 forumRepository.addThreadTag(threadId, tag.mediaId(), tag.episode());
             }
         }

@@ -13,8 +13,8 @@ public interface MediaListRepository {
 
     /** Username ile liste (sayfalı, status ve type filtreli) */
     List<UserMediaEntry> findByUsername(String username, String status,
-                                        String type, int limit, int offset);
-    int countByUsername(String username, String status, String type);
+                                        String type, boolean includePrivate, int limit, int offset);
+    int countByUsername(String username, String status, String type, boolean includePrivate);
 
     /** userId ile liste — internal kullanım için */
     List<UserMediaEntry> findByUserId(Long userId, String status, int limit, int offset);
@@ -26,7 +26,7 @@ public interface MediaListRepository {
     /** Ekle veya güncelle */
     UserMediaEntry upsertEntry(Long userId, int mediaId, String status,
                                BigDecimal score, Integer progress, Integer progressVolumes,
-                               String notes, Boolean isPrivate,
+                               String notes, Boolean isPrivate, Integer repeatCount,
                                LocalDate startedAt, LocalDate finishedAt);
 
     /** Sil */

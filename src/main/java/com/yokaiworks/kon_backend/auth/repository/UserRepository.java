@@ -77,6 +77,9 @@ public class UserRepository {
      * E-posta veya username ile arama — login için kullanılır.
      */
     public Optional<User> findByUsernameOrEmail(String identifier) {
+        if (identifier == null || identifier.isBlank()) {
+            return Optional.empty();
+        }
         try {
             return Optional.ofNullable(jdbc.queryForObject(
                     "SELECT * FROM users WHERE LOWER(email) = LOWER(?) OR LOWER(username) = LOWER(?)",

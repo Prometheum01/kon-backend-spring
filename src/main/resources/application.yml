@@ -5,6 +5,10 @@ spring:
   application:
     name: kon
 
+  jackson:
+    serialization:
+      write-dates-as-timestamps: false
+
   profiles:
     active: dev
 

@@ -30,15 +30,19 @@ public class MediaListServiceImpl implements MediaListService {
     // -------------------------------------------------------------------------
 
     @Override
-    public PageResultDto<MediaEntryDto> getListByUsername(String username, String status,
+    public PageResultDto<MediaEntryDto> getListByUsername(String username, Long viewerUserId, String status,
                                                           String type, int page, int perPage) {
+        boolean isOwner = profileRepository.findByUsername(username)
+                .map(p -> p.id().equals(viewerUserId))
+                .orElse(false);
+
         page    = Math.max(page, 1);
         perPage = Math.min(Math.max(perPage, 1), 50);
         int offset = (page - 1) * perPage;
 
-        int total = mediaListRepository.countByUsername(username, status, type);
+        int total = mediaListRepository.countByUsername(username, status, type, isOwner);
         List<UserMediaEntry> entries = mediaListRepository
-                .findByUsername(username, status, type, perPage, offset);
+                .findByUsername(username, status, type, isOwner, perPage, offset);
 
         List<MediaEntryDto> dtos = toEntryDtos(entries);
         return PageResultDto.of(dtos, page, perPage, total);
@@ -83,7 +87,7 @@ public class MediaListServiceImpl implements MediaListService {
         UserMediaEntry entry = mediaListRepository.upsertEntry(
                 userId, mediaId, dto.status(), dto.score(),
                 dto.progress(), dto.progressVolumes(),
-                dto.notes(), dto.isPrivate(),
+                dto.notes(), dto.isPrivate(), dto.repeatCount(),
                 dto.startedAt(), dto.finishedAt()
         );
 
@@ -193,6 +197,18 @@ public class MediaListServiceImpl implements MediaListService {
     }
 
     @Override
+    public PageResultDto<CustomListEntryDto> getCustomListEntries(Long listId, int page, int perPage) {
+        int offset = (page - 1) * perPage;
+        List<MediaListRepository.CustomListEntryData> rawItems = mediaListRepository.findEntriesByListId(listId, perPage, offset);
+        List<CustomListEntryDto> items = rawItems.stream().map(r -> new CustomListEntryDto(
+                r.mediaId(), r.note(), r.titleRomaji(), r.titleEnglish(),
+                r.coverImageMedium(), r.coverColor(), r.type(), r.format(), r.status()
+        )).toList();
+        int total = mediaListRepository.countEntriesByListId(listId);
+        return PageResultDto.of(items, page, perPage, total);
+    }
+
+    @Override
     public void upsertReaction(Long listId, Long userId, String emoji) {
         mediaListRepository.findCustomListById(listId)
                 .filter(l -> l.isPublic() || l.userId().equals(userId))
@@ -252,7 +268,7 @@ public class MediaListServiceImpl implements MediaListService {
 
         return jdbc.query(
                 "SELECT id, type, format, status, title_romaji, title_english, " +
-                        "cover_image_medium, cover_color, episodes, chapters " +
+                        "cover_image_medium, cover_color, episodes, chapters, season_year, start_year " +
                         "FROM media WHERE id IN (" + placeholders + ")",
                 mediaIds.toArray(),
                 (rs, rn) -> new MediaEntryDto.MediaSummaryDto(
@@ -261,7 +277,9 @@ public class MediaListServiceImpl implements MediaListService {
                         rs.getString("title_english"), rs.getString("cover_image_medium"),
                         rs.getString("cover_color"),
                         rs.getObject("episodes", Integer.class),
-                        rs.getObject("chapters", Integer.class)
+                        rs.getObject("chapters", Integer.class),
+                        rs.getObject("season_year", Integer.class),
+                        rs.getObject("start_year", Integer.class)
                 )
         ).stream().collect(Collectors.toMap(MediaEntryDto.MediaSummaryDto::id, s -> s));
     }

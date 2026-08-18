@@ -9,6 +9,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -25,6 +26,23 @@ import java.util.concurrent.atomic.AtomicReference;
  *
  * limit=100 → ilk 100 anime + karakterleri (test)
  * limit=0   → tümü (production)
+ *
+ * DEĞİŞTİ — Resumable sayfalama:
+ * Eskiden bu servis kesinti (bağlantı kopması, rate limit, restart) sonrası
+ * her zaman page=1'den başlıyordu. Veri bozulmuyordu (upsert idempotent)
+ * ama zaten senkronlanmış sayfaları tekrar çekerek kısıtlı istek bütçesini
+ * boşa harcıyordu. Şimdi her sayfa başarıyla işlendikten sonra
+ * media_sync_progress tablosuna "son tamamlanan sayfa" yazılıyor, ve
+ * syncByType başlarken oradan devam ediyor.
+ *
+ * ÖNEMLİ: Bu resumable yapı, PER_PAGE (=50) değişmediği sürece güvenlidir.
+ * PER_PAGE değiştirilirse eski ilerleme kaydı geçersiz olur — bu durumda
+ * ilgili type için resetProgress() çağırılmalı.
+ *
+ * Sıfırdan doldurmak için (SyncController'daki adımlarla birlikte):
+ *   1. TRUNCATE media CASCADE;
+ *   2. DELETE /api/admin/sync/progress?type=ANIME  (ve MANGA için tekrar)
+ *   3. POST /api/admin/sync/full
  */
 @Slf4j
 @Service
@@ -140,6 +158,16 @@ public class FullSyncService {
         );
     }
 
+    /**
+     * YENİ — Bir tipin (ANIME/MANGA) ilerleme kaydını sıfırlar.
+     * Sıfırdan tam sync yapmadan önce (TRUNCATE sonrası) mutlaka çağrılmalı,
+     * yoksa sistem "zaten senkron" sanıp sayfaları atlar.
+     */
+    public void resetProgress(String type) {
+        jdbc.update("DELETE FROM media_sync_progress WHERE sync_type = ?", type);
+        log.info("[MediaSync] {} için ilerleme sıfırlandı.", type);
+    }
+
     // -------------------------------------------------------------------------
     // Core sync logic
     // -------------------------------------------------------------------------
@@ -158,11 +186,23 @@ public class FullSyncService {
         int targetCount = (limit > 0) ? Math.min(limit, totalForType) : totalForType;
         int targetPages = (int) Math.ceil((double) targetCount / PER_PAGE);
 
-        total.addAndGet(targetCount);
-        log.info("[MediaSync] {} toplam: {} media, hedef: {}, sayfa sayısı: {}",
-                type, totalForType, targetCount, targetPages);
+        // Kaldığımız yerden devam et
+        int lastCompleted = getLastCompletedPage(type);
+        int startPage      = lastCompleted + 1;
 
-        int page = 1;
+        if (startPage > targetPages) {
+            log.info("[MediaSync] {} zaten hedefe kadar senkron (son tamamlanan sayfa={}, hedef sayfa={}), atlanıyor.",
+                    type, lastCompleted, targetPages);
+            total.addAndGet(targetCount);
+            processed.addAndGet(targetCount);
+            return;
+        }
+
+        total.addAndGet(targetCount);
+        log.info("[MediaSync] {} toplam: {} media, hedef: {}, sayfa sayısı: {}, başlangıç sayfası: {}",
+                type, totalForType, targetCount, targetPages, startPage);
+
+        int page = startPage;
         while (page <= targetPages) {
             // Bu sayfada kaç tane çekeceğiz?
             int remaining   = targetCount - (page - 1) * PER_PAGE;
@@ -199,6 +239,10 @@ public class FullSyncService {
                 processed.addAndGet(upserted);
                 failed.addAndGet(thisPerPage - upserted);
 
+                // Bu sayfa başarıyla işlendi — ilerlemeyi kaydet.
+                // Kesinti olursa bir sonraki çalıştırma buradan devam eder.
+                saveProgress(type, page);
+
                 log.debug("[MediaSync] Sayfa {} tamamlandı: {}/{} başarılı",
                         page, upserted, thisPerPage);
 
@@ -211,7 +255,8 @@ public class FullSyncService {
 
             } catch (AniListClient.AniListException e) {
                 log.warn("[MediaSync] {} sayfa {} başarısız: {} — atlıyoruz.", type, page, e.getMessage());
-                // Bir sayfayı atlayıp devam et
+                // Not: saveProgress() BURADA çağrılmıyor — bu sayfa "tamamlanmadı"
+                // sayılır ve bir sonraki full sync çalıştırmasında tekrar denenir.
                 failed.addAndGet(thisPerPage);
                 page++;
             }
@@ -242,6 +287,27 @@ public class FullSyncService {
             log.error("[MediaSync] Total count alınamadı ({}): {}", type, e.getMessage());
             return 0;
         }
+    }
+
+    // -------------------------------------------------------------------------
+    // YENİ — Resumable ilerleme takibi (media_sync_progress tablosu)
+    // -------------------------------------------------------------------------
+
+    private int getLastCompletedPage(String type) {
+        List<Integer> result = jdbc.queryForList("""
+                SELECT last_page FROM media_sync_progress WHERE sync_type = ?
+                """, Integer.class, type);
+        return result.isEmpty() ? 0 : result.get(0);
+    }
+
+    private void saveProgress(String type, int page) {
+        jdbc.update("""
+                INSERT INTO media_sync_progress (sync_type, last_page, updated_at)
+                VALUES (?, ?, NOW())
+                ON CONFLICT (sync_type) DO UPDATE SET
+                    last_page  = EXCLUDED.last_page,
+                    updated_at = NOW()
+                """, type, page);
     }
 
     // -------------------------------------------------------------------------

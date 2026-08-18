@@ -140,4 +140,12 @@ public class MediaController {
     public ResponseEntity<List<RelationDto>> getRelations(@PathVariable int id) {
         return ResponseEntity.ok(mediaService.getRelations(id));
     }
+
+    /**
+     * Veritabanındaki tüm türlerin (genres) listesini döner.
+     */
+    @GetMapping("/genres")
+    public ResponseEntity<List<String>> getAllGenres() {
+        return ResponseEntity.ok(mediaService.getAllGenres());
+    }
 }

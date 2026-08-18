@@ -36,26 +36,77 @@ public class JdbcMediaListRepository implements MediaListRepository {
             rs.getObject("updated_at", java.time.OffsetDateTime.class)
     );
 
+    private String resolveSingleStatus(String status, String type) {
+        if (status == null || status.isBlank()) return null;
+        String upper = status.trim().toUpperCase();
+        boolean isManga = type != null && "MANGA".equalsIgnoreCase(type.trim());
+
+        return switch (upper) {
+            case "CURRENT", "WATCHING", "READING" -> isManga ? "READING" : "WATCHING";
+            case "PLANNING", "PLAN_TO_WATCH", "PLAN_TO_READ" -> isManga ? "PLAN_TO_READ" : "PLAN_TO_WATCH";
+            case "REPEATING", "REWATCHING", "REREADING" -> isManga ? "REREADING" : "REWATCHING";
+            case "COMPLETED" -> "COMPLETED";
+            case "PAUSED" -> "PAUSED";
+            case "DROPPED" -> "DROPPED";
+            default -> upper;
+        };
+    }
+
+    private java.util.List<String> resolveStatusList(String status, String type) {
+        if (status == null || status.isBlank()) return java.util.List.of();
+        String upper = status.trim().toUpperCase();
+        boolean isManga = "MANGA".equalsIgnoreCase(type != null ? type.trim() : "");
+        boolean isAnime = "ANIME".equalsIgnoreCase(type != null ? type.trim() : "");
+
+        return switch (upper) {
+            case "CURRENT" -> {
+                if (isManga) yield java.util.List.of("READING");
+                if (isAnime) yield java.util.List.of("WATCHING");
+                yield java.util.List.of("WATCHING", "READING");
+            }
+            case "PLANNING" -> {
+                if (isManga) yield java.util.List.of("PLAN_TO_READ");
+                if (isAnime) yield java.util.List.of("PLAN_TO_WATCH");
+                yield java.util.List.of("PLAN_TO_WATCH", "PLAN_TO_READ");
+            }
+            case "REPEATING" -> {
+                if (isManga) yield java.util.List.of("REREADING");
+                if (isAnime) yield java.util.List.of("REWATCHING");
+                yield java.util.List.of("REWATCHING", "REREADING");
+            }
+            default -> java.util.List.of(resolveSingleStatus(upper, type));
+        };
+    }
+
     // -------------------------------------------------------------------------
     // Standart liste — username bazlı
     // -------------------------------------------------------------------------
 
     @Override
     public List<UserMediaEntry> findByUsername(String username, String status,
-                                               String type, int limit, int offset) {
+                                               String type, boolean includePrivate, int limit, int offset) {
         StringBuilder sql = new StringBuilder("""
                 SELECT ume.* FROM user_media_entries ume
                 JOIN users u ON ume.user_id = u.id
                 JOIN media m ON ume.media_id = m.id
                 WHERE LOWER(u.username) = LOWER(?)
-                  AND ume.is_private = false
                 """);
         var params = new java.util.ArrayList<>();
         params.add(username);
 
-        if (status != null && !status.isBlank()) {
-            sql.append(" AND ume.status = ?::media_list_status");
-            params.add(status);
+        if (!includePrivate) {
+            sql.append(" AND ume.is_private = false");
+        }
+
+        java.util.List<String> validStatuses = resolveStatusList(status, type);
+        if (!validStatuses.isEmpty()) {
+            sql.append(" AND ume.status IN (");
+            for (int i = 0; i < validStatuses.size(); i++) {
+                if (i > 0) sql.append(", ");
+                sql.append("?::media_list_status");
+                params.add(validStatuses.get(i));
+            }
+            sql.append(")");
         }
         if (type != null && !type.isBlank()) {
             sql.append(" AND m.type = ?::media_type");
@@ -70,20 +121,29 @@ public class JdbcMediaListRepository implements MediaListRepository {
     }
 
     @Override
-    public int countByUsername(String username, String status, String type) {
+    public int countByUsername(String username, String status, String type, boolean includePrivate) {
         StringBuilder sql = new StringBuilder("""
                 SELECT COUNT(*) FROM user_media_entries ume
                 JOIN users u ON ume.user_id = u.id
                 JOIN media m ON ume.media_id = m.id
                 WHERE LOWER(u.username) = LOWER(?)
-                  AND ume.is_private = false
                 """);
         var params = new java.util.ArrayList<>();
         params.add(username);
 
-        if (status != null && !status.isBlank()) {
-            sql.append(" AND ume.status = ?::media_list_status");
-            params.add(status);
+        if (!includePrivate) {
+            sql.append(" AND ume.is_private = false");
+        }
+
+        java.util.List<String> validStatuses = resolveStatusList(status, type);
+        if (!validStatuses.isEmpty()) {
+            sql.append(" AND ume.status IN (");
+            for (int i = 0; i < validStatuses.size(); i++) {
+                if (i > 0) sql.append(", ");
+                sql.append("?::media_list_status");
+                params.add(validStatuses.get(i));
+            }
+            sql.append(")");
         }
         if (type != null && !type.isBlank()) {
             sql.append(" AND m.type = ?::media_type");
@@ -100,12 +160,20 @@ public class JdbcMediaListRepository implements MediaListRepository {
 
     @Override
     public List<UserMediaEntry> findByUserId(Long userId, String status, int limit, int offset) {
-        if (status != null) {
-            return jdbc.query("""
-                    SELECT * FROM user_media_entries
-                    WHERE user_id = ? AND status = ?::media_list_status
-                    ORDER BY updated_at DESC LIMIT ? OFFSET ?
-                    """, entryMapper, userId, status, limit, offset);
+        java.util.List<String> validStatuses = resolveStatusList(status, null);
+        if (!validStatuses.isEmpty()) {
+            StringBuilder sql = new StringBuilder("SELECT * FROM user_media_entries WHERE user_id = ? AND status IN (");
+            var params = new java.util.ArrayList<>();
+            params.add(userId);
+            for (int i = 0; i < validStatuses.size(); i++) {
+                if (i > 0) sql.append(", ");
+                sql.append("?::media_list_status");
+                params.add(validStatuses.get(i));
+            }
+            sql.append(") ORDER BY updated_at DESC LIMIT ? OFFSET ?");
+            params.add(limit);
+            params.add(offset);
+            return jdbc.query(sql.toString(), entryMapper, params.toArray());
         }
         return jdbc.query("""
                 SELECT * FROM user_media_entries
@@ -116,10 +184,18 @@ public class JdbcMediaListRepository implements MediaListRepository {
 
     @Override
     public int countByUserId(Long userId, String status) {
-        if (status != null) {
-            Integer count = jdbc.queryForObject(
-                    "SELECT COUNT(*) FROM user_media_entries WHERE user_id = ? AND status = ?::media_list_status",
-                    Integer.class, userId, status);
+        java.util.List<String> validStatuses = resolveStatusList(status, null);
+        if (!validStatuses.isEmpty()) {
+            StringBuilder sql = new StringBuilder("SELECT COUNT(*) FROM user_media_entries WHERE user_id = ? AND status IN (");
+            var params = new java.util.ArrayList<>();
+            params.add(userId);
+            for (int i = 0; i < validStatuses.size(); i++) {
+                if (i > 0) sql.append(", ");
+                sql.append("?::media_list_status");
+                params.add(validStatuses.get(i));
+            }
+            sql.append(")");
+            Integer count = jdbc.queryForObject(sql.toString(), Integer.class, params.toArray());
             return count != null ? count : 0;
         }
         Integer count = jdbc.queryForObject(
@@ -142,13 +218,14 @@ public class JdbcMediaListRepository implements MediaListRepository {
     @Override
     public UserMediaEntry upsertEntry(Long userId, int mediaId, String status,
                                       BigDecimal score, Integer progress, Integer progressVolumes,
-                                      String notes, Boolean isPrivate,
+                                      String notes, Boolean isPrivate, Integer repeatCount,
                                       LocalDate startedAt, LocalDate finishedAt) {
+        String mappedStatus = resolveSingleStatus(status, null);
         jdbc.update("""
                 INSERT INTO user_media_entries
                     (user_id, media_id, status, score, progress, progress_volumes,
-                     notes, is_private, started_at, finished_at)
-                VALUES (?, ?, ?::media_list_status, ?, ?, ?, ?, ?, ?, ?)
+                     notes, is_private, repeat_count, started_at, finished_at)
+                VALUES (?, ?, ?::media_list_status, ?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT (user_id, media_id) DO UPDATE SET
                     status           = EXCLUDED.status,
                     score            = COALESCE(EXCLUDED.score, user_media_entries.score),
@@ -156,15 +233,17 @@ public class JdbcMediaListRepository implements MediaListRepository {
                     progress_volumes = COALESCE(EXCLUDED.progress_volumes, user_media_entries.progress_volumes),
                     notes            = COALESCE(EXCLUDED.notes, user_media_entries.notes),
                     is_private       = COALESCE(EXCLUDED.is_private, user_media_entries.is_private),
+                    repeat_count     = COALESCE(EXCLUDED.repeat_count, user_media_entries.repeat_count),
                     started_at       = COALESCE(EXCLUDED.started_at, user_media_entries.started_at),
                     finished_at      = COALESCE(EXCLUDED.finished_at, user_media_entries.finished_at),
                     updated_at       = NOW()
                 """,
-                userId, mediaId, status, score,
+                userId, mediaId, mappedStatus, score,
                 progress        != null ? progress        : 0,
                 progressVolumes != null ? progressVolumes : 0,
                 notes,
                 isPrivate       != null ? isPrivate       : false,
+                repeatCount     != null ? repeatCount     : 0,
                 startedAt, finishedAt
         );
         return findByUserAndMedia(userId, mediaId).orElseThrow();

@@ -19,12 +19,17 @@ import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.security.web.authentication.HttpStatusEntryPoint;
 
+import org.springframework.web.cors.CorsConfiguration;
+import org.springframework.web.cors.CorsConfigurationSource;
+import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
+import java.util.List;
+
 /**
  * Spring Security konfigürasyonu.
  * JWT tabanlı stateless auth — session yok, cookie yok.
  *
  * @EnableMethodSecurity ile @PreAuthorize kullanabiliyoruz:
- * @PreAuthorize("hasRole('ADMIN')") gibi.
+ *                       @PreAuthorize("hasRole('ADMIN')") gibi.
  */
 @Configuration
 @EnableWebSecurity
@@ -37,25 +42,24 @@ public class SecurityConfig {
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
         http
+                // CORS desteği (Local & Chrome Extension istekleri için)
+                .cors(cors -> cors.configurationSource(corsConfigurationSource()))
+
                 // JWT kullandığımız için CSRF'e gerek yok
                 .csrf(AbstractHttpConfigurer::disable)
 
                 // Stateless — session tutmuyoruz
-                .sessionManagement(session ->
-                        session.sessionCreationPolicy(SessionCreationPolicy.STATELESS)
-                )
+                .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
 
                 // 401 için JSON friendly response
-                .exceptionHandling(ex ->
-                        ex.authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED))
-                )
+                .exceptionHandling(ex -> ex.authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
 
                 .authorizeHttpRequests(auth -> auth
                         // Auth endpoint'leri herkese açık
                         .requestMatchers("/api/auth/register", "/api/auth/login", "/api/auth/refresh").permitAll()
 
                         // Media okuma herkese açık
-                        .requestMatchers(HttpMethod.GET, "/api/anime/**", "/api/manga/**", "/api/media/**").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/anime/**", "/api/manga/**", "/api/media/**", "/api/genres").permitAll()
 
                         // WatchParty listesi herkese açık
                         .requestMatchers(HttpMethod.GET, "/api/watchparties/**").permitAll()
@@ -85,8 +89,7 @@ public class SecurityConfig {
                         .requestMatchers("/api/mod/**").hasAnyRole("MOD", "ADMIN")
 
                         // Geri kalan her şey giriş gerektirir
-                        .anyRequest().authenticated()
-                )
+                        .anyRequest().authenticated())
 
                 // JWT filter'ı Spring Security'nin kendi filter'ından önce ekle
                 .addFilterBefore(internalKeyFilter, UsernamePasswordAuthenticationFilter.class)
@@ -99,5 +102,18 @@ public class SecurityConfig {
     public PasswordEncoder passwordEncoder() {
         // BCrypt — industry standard, brute-force'a karşı dayanıklı
         return new BCryptPasswordEncoder();
+    }
+
+    @Bean
+    public CorsConfigurationSource corsConfigurationSource() {
+        CorsConfiguration configuration = new CorsConfiguration();
+        configuration.setAllowedOriginPatterns(List.of("*"));
+        configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "OPTIONS", "PATCH"));
+        configuration.setAllowedHeaders(List.of("*"));
+        configuration.setAllowCredentials(true);
+
+        UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
+        source.registerCorsConfiguration("/**", configuration);
+        return source;
     }
 }

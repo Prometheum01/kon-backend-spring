@@ -35,6 +35,8 @@ public record MediaEntryDto(
             String coverImageMedium,
             String coverColor,
             Integer episodes,
-            Integer chapters
+            Integer chapters,
+            Integer seasonYear,
+            Integer startYear
     ) {}
 }

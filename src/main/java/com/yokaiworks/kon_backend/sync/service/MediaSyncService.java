@@ -45,24 +45,43 @@ public class MediaSyncService {
 
         int success = 0;
         for (JsonNode media : mediaArray) {
-            int mediaId = media.path("id").asInt();
-            if (mediaId == 0) continue;
-
-            try {
-                // 1. Veriyi parse et (DB'ye yazmadan)
-                MediaData data = parseMedia(media);
-
-                // 2. Transaction içinde yaz — hata olursa rollback
-                writeMedia(data);
-                success++;
-
-            } catch (ParseException e) {
-                log.warn("[MediaSync] Parse hatası media={}: {}", mediaId, e.getMessage());
-            } catch (Exception e) {
-                log.error("[MediaSync] DB yazım hatası media={}: {}", mediaId, e.getMessage());
-            }
+            if (upsertOneMedia(media)) success++;
         }
         return success;
+    }
+
+    /**
+     * YENİ — Tek bir media node'unu parse edip DB'ye yazar.
+     *
+     * upsertMediaPage artık bu metodu döngü içinde çağırıyor (kod tekrarını
+     * önlemek için). Ayrıca SyncScheduler'ın delta sync'i de artık bunu
+     * doğrudan kullanıyor — eskiden delta sync, upsertMediaPage'in beklediği
+     * "page{media[...]}" şeklini taklit etmeye çalışıyordu ve bu da
+     * MEDIA_PAGE sorgusunun id filtresi desteklememesi yüzünden hep yanlış
+     * medyayı çekiyordu. Artık MEDIA_BY_ID + bu metotla tek media doğrudan
+     * işleniyor.
+     *
+     * @return yazma başarılıysa true
+     */
+    public boolean upsertOneMedia(JsonNode media) {
+        int mediaId = media.path("id").asInt();
+        if (mediaId == 0) return false;
+
+        try {
+            // 1. Veriyi parse et (DB'ye yazmadan)
+            MediaData data = parseMedia(media);
+
+            // 2. Transaction içinde yaz — hata olursa rollback
+            writeMedia(data);
+            return true;
+
+        } catch (ParseException e) {
+            log.warn("[MediaSync] Parse hatası media={}: {}", mediaId, e.getMessage());
+            return false;
+        } catch (Exception e) {
+            log.error("[MediaSync] DB yazım hatası media={}: {}", mediaId, e.getMessage());
+            return false;
+        }
     }
 
     // -------------------------------------------------------------------------

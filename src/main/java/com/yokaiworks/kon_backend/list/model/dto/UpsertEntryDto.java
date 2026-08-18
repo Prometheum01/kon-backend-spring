@@ -1,5 +1,6 @@
 package com.yokaiworks.kon_backend.list.model.dto;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import jakarta.validation.constraints.*;
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -8,6 +9,7 @@ import java.time.LocalDate;
  * Listeye ekleme veya güncelleme isteği.
  * status zorunlu, diğerleri opsiyonel.
  */
+@JsonIgnoreProperties(ignoreUnknown = true)
 public record UpsertEntryDto(
         @NotBlank(message = "Status boş olamaz")
         String status,
@@ -26,6 +28,9 @@ public record UpsertEntryDto(
         String notes,
 
         Boolean isPrivate,
+
+        @Min(value = 0)
+        Integer repeatCount,
 
         LocalDate startedAt,
         LocalDate finishedAt

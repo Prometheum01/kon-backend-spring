@@ -46,7 +46,7 @@ public class InternalAuthController {
                 .map(claims -> {
                     Long userId = tokenService.getUserIdFromClaims(claims);
                     return profileRepository.findById(userId)
-                            .map(profile -> ResponseEntity.ok(Map.of(
+                            .map(profile -> ResponseEntity.<Map<String, Object>>ok(Map.of(
                                     "id",       profile.id(),
                                     "username", profile.username(),
                                     "avatar",   profile.avatarUrl() != null ? profile.avatarUrl() : ""

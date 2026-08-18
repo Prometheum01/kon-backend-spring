@@ -5,9 +5,8 @@ import com.yokaiworks.kon_backend.watchparty.redis.RoomEventListener;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.data.redis.connection.RedisConnectionFactory;
-import org.springframework.data.redis.listener.PatternTopic;
+import org.springframework.data.redis.listener.ChannelTopic;
 import org.springframework.data.redis.listener.RedisMessageListenerContainer;
-import org.springframework.data.redis.listener.adapter.MessageListenerAdapter;
 
 /**
  * Redis Pub/Sub konfigürasyonu.
@@ -16,29 +15,18 @@ import org.springframework.data.redis.listener.adapter.MessageListenerAdapter;
  */
 @Configuration
 public class RedisConfig {
-
-    // Node.js'in publish ettiği kanal
     private static final String CHANNEL = "watchparty:events";
 
     @Bean
     public RedisMessageListenerContainer redisListenerContainer(
             RedisConnectionFactory connectionFactory,
-            MessageListenerAdapter listenerAdapter
+            RoomEventListener roomEventListener
     ) {
         RedisMessageListenerContainer container = new RedisMessageListenerContainer();
         container.setConnectionFactory(connectionFactory);
-        container.addMessageListener(listenerAdapter, new PatternTopic(CHANNEL));
+        // RoomEventListener direkt MessageListener implement ettiği için
+        // adapter'a gerek yok — direkt kayıt et
+        container.addMessageListener(roomEventListener, new ChannelTopic(CHANNEL));
         return container;
-    }
-
-    @Bean
-    public MessageListenerAdapter listenerAdapter(RoomEventListener listener) {
-        // "onMessage" metodu çağrılacak
-        return new MessageListenerAdapter(listener, "onMessage");
-    }
-
-    @Bean
-    public ObjectMapper objectMapper() {
-        return new ObjectMapper();
     }
 }
