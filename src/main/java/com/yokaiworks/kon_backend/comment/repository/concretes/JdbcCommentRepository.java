@@ -49,7 +49,7 @@ public class JdbcCommentRepository implements CommentRepository {
                 : "NULL::boolean AS user_like";
 
         String userLikeJoin = viewerUserId != null
-                ? "LEFT JOIN comment_likes cl_viewer ON cl_viewer.comment_id = mc.id AND cl_viewer.user_id = " + viewerUserId
+                ? "LEFT JOIN comment_likes cl_viewer ON cl_viewer.comment_id = mc.id AND cl_viewer.user_id = ?"
                 : "";
 
         return """
@@ -78,7 +78,11 @@ public class JdbcCommentRepository implements CommentRepository {
                  ORDER BY mc.created_at DESC
                 LIMIT ? OFFSET ?
                 """;
-        return jdbc.query(sql, commentMapper(viewerUserId), mediaId, limit, offset);
+        if (viewerUserId != null) {
+            return jdbc.query(sql, commentMapper(viewerUserId), viewerUserId, mediaId, limit, offset);
+        } else {
+            return jdbc.query(sql, commentMapper(viewerUserId), mediaId, limit, offset);
+        }
     }
 
     @Override
@@ -97,7 +101,11 @@ public class JdbcCommentRepository implements CommentRepository {
                 """ + (viewerUserId != null ? ", cl_viewer.is_like" : "") + """
                  ORDER BY mc.created_at ASC
                 """;
-        return jdbc.query(sql, commentMapper(viewerUserId), parentId);
+        if (viewerUserId != null) {
+            return jdbc.query(sql, commentMapper(viewerUserId), viewerUserId, parentId);
+        } else {
+            return jdbc.query(sql, commentMapper(viewerUserId), parentId);
+        }
     }
 
     @Override
@@ -107,9 +115,15 @@ public class JdbcCommentRepository implements CommentRepository {
                     WHERE mc.id = ?
                     GROUP BY mc.id, u.username, u.avatar_url
                     """ + (viewerUserId != null ? ", cl_viewer.is_like" : "");
-            return Optional.ofNullable(
-                    jdbc.queryForObject(sql, commentMapper(viewerUserId), id)
-            );
+            if (viewerUserId != null) {
+                return Optional.ofNullable(
+                        jdbc.queryForObject(sql, commentMapper(viewerUserId), viewerUserId, id)
+                );
+            } else {
+                return Optional.ofNullable(
+                        jdbc.queryForObject(sql, commentMapper(viewerUserId), id)
+                );
+            }
         } catch (EmptyResultDataAccessException e) {
             return Optional.empty();
         }

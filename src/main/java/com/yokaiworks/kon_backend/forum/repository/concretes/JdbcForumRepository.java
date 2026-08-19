@@ -97,7 +97,7 @@ public class JdbcForumRepository implements ForumRepository {
 
     private String threadSql(Long viewerUserId) {
         String isLikedSelect = viewerUserId != null
-                ? "EXISTS(SELECT 1 FROM forum_thread_likes WHERE thread_id = ft.id AND user_id = " + viewerUserId + ") AS is_liked"
+                ? "EXISTS(SELECT 1 FROM forum_thread_likes WHERE thread_id = ft.id AND user_id = ?) AS is_liked"
                 : "NULL::boolean AS is_liked";
 
         return """
@@ -115,7 +115,7 @@ public class JdbcForumRepository implements ForumRepository {
 
     private String postSql(Long viewerUserId) {
         String isLikedSelect = viewerUserId != null
-                ? "EXISTS(SELECT 1 FROM forum_post_likes WHERE post_id = fp.id AND user_id = " + viewerUserId + ") AS is_liked"
+                ? "EXISTS(SELECT 1 FROM forum_post_likes WHERE post_id = fp.id AND user_id = ?) AS is_liked"
                 : "NULL::boolean AS is_liked";
 
         return """
@@ -191,7 +191,11 @@ public class JdbcForumRepository implements ForumRepository {
                  LIMIT ? OFFSET ?
                 """;
 
-        return jdbc.query(sql, threadMapper(viewerUserId), categoryId, limit, offset);
+        if (viewerUserId != null) {
+            return jdbc.query(sql, threadMapper(viewerUserId), viewerUserId, categoryId, limit, offset);
+        } else {
+            return jdbc.query(sql, threadMapper(viewerUserId), categoryId, limit, offset);
+        }
     }
 
     @Override
@@ -202,7 +206,11 @@ public class JdbcForumRepository implements ForumRepository {
                 ORDER BY ft.is_pinned DESC, ft.last_post_at DESC
                 LIMIT ? OFFSET ?
                 """;
-        return jdbc.query(sql, threadMapper(viewerUserId), mediaId, limit, offset);
+        if (viewerUserId != null) {
+            return jdbc.query(sql, threadMapper(viewerUserId), viewerUserId, mediaId, limit, offset);
+        } else {
+            return jdbc.query(sql, threadMapper(viewerUserId), mediaId, limit, offset);
+        }
     }
 
     @Override
@@ -219,9 +227,15 @@ public class JdbcForumRepository implements ForumRepository {
     public Optional<ThreadData> findThreadById(Long threadId, Long viewerUserId) {
         try {
             String sql = threadSql(viewerUserId) + "WHERE ft.id = ? AND ft.status != 'DELETED'";
-            return Optional.ofNullable(
-                    jdbc.queryForObject(sql, threadMapper(viewerUserId), threadId)
-            );
+            if (viewerUserId != null) {
+                return Optional.ofNullable(
+                        jdbc.queryForObject(sql, threadMapper(viewerUserId), viewerUserId, threadId)
+                );
+            } else {
+                return Optional.ofNullable(
+                        jdbc.queryForObject(sql, threadMapper(viewerUserId), threadId)
+                );
+            }
         } catch (EmptyResultDataAccessException e) {
             return Optional.empty();
         }
@@ -339,7 +353,11 @@ public class JdbcForumRepository implements ForumRepository {
                 ORDER BY fp.created_at ASC
                 LIMIT ? OFFSET ?
                 """;
-        return jdbc.query(sql, postMapper(viewerUserId), threadId, limit, offset);
+        if (viewerUserId != null) {
+            return jdbc.query(sql, postMapper(viewerUserId), viewerUserId, threadId, limit, offset);
+        } else {
+            return jdbc.query(sql, postMapper(viewerUserId), threadId, limit, offset);
+        }
     }
 
     @Override
@@ -354,9 +372,15 @@ public class JdbcForumRepository implements ForumRepository {
     public Optional<PostData> findPostById(Long postId, Long viewerUserId) {
         try {
             String sql = postSql(viewerUserId) + "WHERE fp.id = ?";
-            return Optional.ofNullable(
-                    jdbc.queryForObject(sql, postMapper(viewerUserId), postId)
-            );
+            if (viewerUserId != null) {
+                return Optional.ofNullable(
+                        jdbc.queryForObject(sql, postMapper(viewerUserId), viewerUserId, postId)
+                );
+            } else {
+                return Optional.ofNullable(
+                        jdbc.queryForObject(sql, postMapper(viewerUserId), postId)
+                );
+            }
         } catch (EmptyResultDataAccessException e) {
             return Optional.empty();
         }
