@@ -100,6 +100,18 @@ public class AuthController {
         return ResponseEntity.ok(authService.getCurrentUser(userId));
     }
 
+    @PostMapping("/extension-session")
+    public ResponseEntity<AuthResponse> createExtensionSession(
+            @AuthenticationPrincipal Long userId,
+            HttpServletRequest httpRequest
+    ) {
+        AuthResponse response = authService.createExtensionSession(
+                userId,
+                getIpAddress(httpRequest)
+        );
+        return ResponseEntity.ok(response);
+    }
+
     // -------------------------------------------------------------------------
     // Helpers
     // -------------------------------------------------------------------------

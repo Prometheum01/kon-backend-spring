@@ -76,22 +76,35 @@ public class AuthService {
      *
      * @throws AuthException refresh token geçersizse
      */
-    public AuthResponse refresh(RefreshRequest request, String deviceInfo, String ipAddress) {
-        RefreshToken refreshToken = tokenService
+    public AuthResponse refresh(RefreshRequest request, String fallbackDeviceInfo, String ipAddress) {
+        RefreshToken oldToken = tokenService
                 .validateRefreshToken(request.refreshToken())
                 .orElseThrow(() -> new AuthException("Geçersiz veya süresi dolmuş token"));
 
-        User user = userRepository.findById(refreshToken.userId())
+        User user = userRepository.findById(oldToken.userId())
                 .orElseThrow(() -> new AuthException("Kullanıcı bulunamadı"));
 
         if (!user.isActive()) {
             throw new AuthException("Hesabınız devre dışı bırakılmış");
         }
 
-        // Eski token'ı iptal et (token rotation — güvenlik için)
+        // 1. Eski token'ın cihaz bilgisini koru (Extension ise extension kalsın!)
+        String preservedDeviceInfo = (oldToken.deviceInfo() != null && !oldToken.deviceInfo().isBlank())
+                ? oldToken.deviceInfo()
+                : fallbackDeviceInfo;
+
+        // 2. Eski token'ı iptal et (Rotation)
         tokenService.revokeRefreshToken(request.refreshToken());
 
-        return buildAuthResponse(user, deviceInfo, ipAddress);
+        // 3. Orijinal cihaz bilgisiyle yeni token üret
+        String accessToken  = tokenService.generateAccessToken(user);
+        String refreshToken = tokenService.generateRefreshToken(user, preservedDeviceInfo, ipAddress);
+
+        return new AuthResponse(
+                accessToken,
+                refreshToken,
+                toUserResponse(user)
+        );
     }
 
     /**
@@ -130,6 +143,17 @@ public class AuthService {
                 refreshToken,
                 toUserResponse(user)
         );
+    }
+
+    public AuthResponse createExtensionSession(Long userId, String ipAddress) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new AuthException("Kullanıcı bulunamadı"));
+
+        if (!user.isActive()) {
+            throw new AuthException("Hesabınız devre dışı bırakılmış");
+        }
+
+        return buildAuthResponse(user, "KON Chrome Extension", ipAddress);
     }
 
     public UserResponse getCurrentUser(Long userId) {

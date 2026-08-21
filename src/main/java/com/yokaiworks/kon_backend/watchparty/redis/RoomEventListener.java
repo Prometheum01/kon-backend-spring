@@ -7,13 +7,8 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.redis.connection.Message;
 import org.springframework.data.redis.connection.MessageListener;
 import org.springframework.stereotype.Component;
+import java.nio.charset.StandardCharsets;
 
-/**
- * Node.js'ten gelen Redis Pub/Sub eventlerini dinler.
- * Her event tipine göre DB'yi günceller.
- *
- * Kanal: watchparty:events
- */
 @Slf4j
 @Component
 @RequiredArgsConstructor
@@ -24,10 +19,13 @@ public class RoomEventListener implements MessageListener {
     @Override
     public void onMessage(Message message, byte[] pattern) {
         try {
-            RoomEvent event = objectMapper.readValue(message.getBody(), RoomEvent.class);
+            String json = new String(message.getBody(), StandardCharsets.UTF_8);
+            log.info("📥 [WatchParty Redis PubSub] Gelen Ham Mesaj: {}", json);
+
+            RoomEvent event = objectMapper.readValue(json, RoomEvent.class);
             handleEvent(event);
         } catch (Exception e) {
-            log.error("[WatchParty] Event parse hatası: {}", e.getMessage());
+            log.error("❌ [WatchParty] Event işleme/parse hatası:", e);
         }
     }
 
@@ -37,13 +35,11 @@ public class RoomEventListener implements MessageListener {
             return;
         }
 
-        log.debug("[WatchParty] Event alındı: type={} roomId={}", event.type(), event.roomId());
-
         switch (event.type()) {
-            case "ROOM_CREATED"           -> handleRoomCreated(event);
-            case "ROOM_DELETED"           -> handleRoomDeleted(event);
-            case "URL_CHANGED"            -> handleUrlChanged(event);
-            case "ROOM_SETTINGS_UPDATED"  -> handleSettingsUpdated(event);
+            case "ROOM_CREATED"              -> handleRoomCreated(event);
+            case "ROOM_DELETED"              -> handleRoomDeleted(event);
+            case "URL_CHANGED"               -> handleUrlChanged(event);
+            case "ROOM_SETTINGS_UPDATED"     -> handleSettingsUpdated(event);
             case "PARTICIPANT_COUNT_CHANGED" -> handleParticipantCount(event);
             default -> log.warn("[WatchParty] Bilinmeyen event tipi: {}", event.type());
         }
@@ -51,43 +47,43 @@ public class RoomEventListener implements MessageListener {
 
     private void handleRoomCreated(RoomEvent event) {
         try {
-            Long hostUserId = event.hostUserId() != null
-                    ? Long.parseLong(event.hostUserId())
-                    : null;
+            Long hostUserId = event.getParsedHostUserId();
 
             watchPartyRepository.create(
                     event.roomId(),
                     hostUserId,
-                    event.isPublic()    != null ? event.isPublic()    : true,
+                    event.isPublic() != null ? event.isPublic() : true,
                     event.hasPassword() != null ? event.hasPassword() : false,
                     event.currentUrl()
             );
 
-            log.info("[WatchParty] Oda oluşturuldu: roomId={} host={}", event.roomId(), hostUserId);
+            log.info("✅ [WatchParty DB] Postgres'e kaydedildi: roomId={} host={}", event.roomId(), hostUserId);
         } catch (Exception e) {
-            log.error("[WatchParty] ROOM_CREATED işlenemedi roomId={}: {}", event.roomId(), e.getMessage());
+            log.error("❌ [WatchParty DB] ROOM_CREATED kaydedilemedi roomId={}:", event.roomId(), e);
         }
     }
 
     private void handleRoomDeleted(RoomEvent event) {
         watchPartyRepository.end(event.roomId());
-        log.info("[WatchParty] Oda sonlandırıldı: roomId={}", event.roomId());
+        log.info("✅ [WatchParty DB] Oda sonlandırıldı: roomId={}", event.roomId());
     }
 
     private void handleUrlChanged(RoomEvent event) {
-        if (event.newUrl() == null) return;
-        watchPartyRepository.updateUrl(event.roomId(), event.newUrl());
-        log.debug("[WatchParty] URL güncellendi: roomId={}", event.roomId());
+        String url = event.newUrl() != null ? event.newUrl() : event.currentUrl();
+        if (url == null) return;
+        watchPartyRepository.updateUrl(event.roomId(), url);
+        log.info("✅ [WatchParty DB] URL güncellendi: roomId={} url={}", event.roomId(), url);
     }
 
     private void handleSettingsUpdated(RoomEvent event) {
         if (event.isPublic() == null || event.hasPassword() == null) return;
         watchPartyRepository.updateSettings(event.roomId(), event.isPublic(), event.hasPassword());
-        log.debug("[WatchParty] Ayarlar güncellendi: roomId={}", event.roomId());
+        log.info("✅ [WatchParty DB] Ayarlar güncellendi: roomId={}", event.roomId());
     }
 
     private void handleParticipantCount(RoomEvent event) {
         if (event.count() == null) return;
         watchPartyRepository.updateParticipantCount(event.roomId(), event.count());
+        log.info("✅ [WatchParty DB] Katılımcı sayısı güncellendi: roomId={} count={}", event.roomId(), event.count());
     }
 }

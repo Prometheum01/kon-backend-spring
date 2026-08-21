@@ -33,7 +33,7 @@ internal:
   api-key: ${INTERNAL_API_KEY}
 
 cors:
-  allowed-origins: ${CORS_ALLOWED_ORIGINS:https://kon.watch,https://www.kon.watch,https://www.crunchyroll.com}
+  allowed-origins: ${CORS_ALLOWED_ORIGINS:https://kon.watch,https://www.kon.watch,https://www.crunchyroll.com,http://localhost:3000,chrome-extension://*}
 
 logging:
   level:

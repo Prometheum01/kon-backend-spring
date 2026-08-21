@@ -22,7 +22,7 @@ jwt:
   refresh-token-expiry-days: 30
 
 internal:
-  api-key: dev-internal-key-change-in-production
+  api-key: gkofjgjkfdjklgjkl423ktjrerogjiodfj321gdfjoj495gjdfgfo
 
 logging:
   level:
